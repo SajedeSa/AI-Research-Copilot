@@ -1,4 +1,5 @@
 import chromadb
+import re
 
 
 DB_PATH = "data/chroma_db"
@@ -17,6 +18,7 @@ def get_vectorstore():
     return collection
 
 
+
 def add_documents(
     collection,
     chunks,
@@ -25,9 +27,7 @@ def add_documents(
 ):
 
     documents = []
-
     metadatas = []
-
     ids = []
 
 
@@ -37,7 +37,6 @@ def add_documents(
             chunk["text"]
         )
 
-
         metadatas.append(
             {
                 "page": chunk["page"],
@@ -45,7 +44,6 @@ def add_documents(
                 "chunk_id": chunk["chunk_id"]
             }
         )
-
 
         ids.append(
             f"{paper_name}_{index}"
@@ -58,6 +56,57 @@ def add_documents(
         embeddings=embeddings.tolist(),
         metadatas=metadatas
     )
+
+
+
+def is_reference_chunk(text):
+    """
+    Detect bibliography/reference chunks.
+    """
+
+    text_lower = text.lower()
+
+
+    reference_patterns = [
+
+        r"\barxiv\b",
+
+        r"\bpreprint\b",
+
+        r"\bdoi\b",
+
+        r"\bproceedings\b",
+
+        r"\bvol\.\b",
+
+        r"\bpp\.\b",
+
+        r"\[\d+\]",
+
+    ]
+
+
+    score = 0
+
+
+    for pattern in reference_patterns:
+
+        if re.search(
+            pattern,
+            text_lower
+        ):
+
+            score += 1
+
+
+    # تعداد زیاد citation نشانه Reference است
+    if score >= 2:
+
+        return True
+
+
+    return False
+
 
 
 def search_collection(
@@ -77,13 +126,72 @@ def search_collection(
         }
 
 
-    return collection.query(
+    # ابتدا تعداد بیشتری بگیر
+    results = collection.query(
         query_embeddings=[
             query_embedding.tolist()
         ],
-        n_results=n_results,
+        n_results=max(
+            n_results * 3,
+            10
+        ),
         where=where_filter
     )
+
+
+    documents = results.get(
+        "documents",
+        [[]]
+    )[0]
+
+
+    metadatas = results.get(
+        "metadatas",
+        [[]]
+    )[0]
+
+
+    filtered_documents = []
+    filtered_metadatas = []
+
+
+    for document, metadata in zip(
+        documents,
+        metadatas
+    ):
+
+        if not is_reference_chunk(
+            document
+        ):
+
+            filtered_documents.append(
+                document
+            )
+
+            filtered_metadatas.append(
+                metadata
+            )
+
+
+        if len(filtered_documents) >= n_results:
+
+            break
+
+
+
+    return {
+
+        "documents": [
+            filtered_documents
+        ],
+
+        "metadatas": [
+            filtered_metadatas
+        ]
+
+    }
+
+
 
 def get_all_documents(
     collection,
@@ -111,18 +219,12 @@ def get_all_documents(
     )
 
 
-import re
-
 
 def exact_search_question(
     collection,
     question_number,
     paper_name=None
 ):
-    """
-    Find exactly one numbered question
-    in a selected paper.
-    """
 
     if paper_name and paper_name != "All Papers":
 
@@ -157,7 +259,6 @@ def exact_search_question(
     )
 
 
-    # الگوهای مختلف شروع سؤال
     patterns = [
 
         rf"(?i)\bquestion\s+{question_number}\s*[:.]",
@@ -185,53 +286,17 @@ def exact_search_question(
 
             if match:
 
-                # شروع متن سؤال
                 start = match.start()
 
-
-                # متن بعد از شماره سؤال
-                remaining_text = document[
-                    start:
-                ]
-
-
-                # پیدا کردن سؤال بعدی
-                next_question_pattern = (
-                    r"(?i)\bquestion\s+\d+\s*[:.]"
-                )
-
-
-                next_match = re.search(
-                    next_question_pattern,
-                    remaining_text[
-                        len(match.group()):
-                    ]
-                )
-
-
-                if next_match:
-
-                    end = (
-                        len(match.group())
-                        + next_match.start()
-                    )
-
-                    question_text = (
-                        remaining_text[
-                            :end
-                        ]
-                    )
-
-                else:
-
-                    question_text = (
-                        remaining_text
-                    )
+                remaining_text = document[start:]
 
 
                 return {
-                    "document": question_text.strip(),
+
+                    "document": remaining_text.strip(),
+
                     "metadata": metadatas[index]
+
                 }
 
 

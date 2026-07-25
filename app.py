@@ -1,6 +1,5 @@
 import streamlit as st
 import tempfile
-from agents.retriever import RetrieverAgent
 
 from rag.loader import load_pdf
 from rag.splitter import split_documents
@@ -8,10 +7,14 @@ from rag.embedding import (
     load_embedding_model,
     create_embeddings
 )
+
 from rag.vectorstore import (
     get_vectorstore,
     add_documents,
 )
+
+from models.llm import LocalLLM
+from agents.pipeline import ResearchPipeline
 
 
 st.set_page_config(
@@ -24,10 +27,15 @@ st.set_page_config(
 st.title("🔬 AI Research Copilot")
 
 
+# =====================================================
+# Load Models
+# =====================================================
+
 @st.cache_resource
 def get_embedding_model():
 
     return load_embedding_model()
+
 
 
 @st.cache_resource
@@ -36,14 +44,32 @@ def get_collection():
     return get_vectorstore()
 
 
+
+@st.cache_resource
+def get_llm():
+
+    return LocalLLM()
+
+
+
 model = get_embedding_model()
 
 collection = get_collection()
 
-retriever = RetrieverAgent(
+llm = get_llm()
+
+
+pipeline = ResearchPipeline(
     collection,
-    model
+    model,
+    llm
 )
+
+
+
+# =====================================================
+# Upload Papers
+# =====================================================
 
 uploaded_files = st.file_uploader(
     "Upload research papers",
@@ -66,7 +92,6 @@ if uploaded_files:
 
 
         if paper_name in existing_papers:
-
             continue
 
 
@@ -80,6 +105,7 @@ if uploaded_files:
             )
 
             pdf_path = temp_file.name
+
 
 
         with st.spinner(
@@ -96,14 +122,14 @@ if uploaded_files:
             )
 
 
-            chunk_texts = [
+            texts = [
                 chunk["text"]
                 for chunk in chunks
             ]
 
 
             embeddings = create_embeddings(
-                chunk_texts,
+                texts,
                 model
             )
 
@@ -114,6 +140,7 @@ if uploaded_files:
                 embeddings,
                 paper_name
             )
+
 
 
         existing_papers.append(
@@ -131,12 +158,10 @@ if uploaded_files:
         )
 
 
-    else:
 
-        st.info(
-            "This paper has already been processed."
-        )
-
+# =====================================================
+# Knowledge Base
+# =====================================================
 
 st.divider()
 
@@ -146,102 +171,158 @@ st.subheader(
 )
 
 
-st.write(
+st.info(
     f"Stored chunks: {collection.count()}"
 )
+
 
 stored_data = collection.get(
     include=["metadatas"]
 )
 
 
+
 paper_names = sorted(
     list(
         set(
             metadata["source"]
-            for metadata in
-            stored_data["metadatas"]
+            for metadata in stored_data["metadatas"]
         )
     )
 )
 
-
-paper_options = [
-    "All Papers"
-] + paper_names
 
 
 selected_paper = st.selectbox(
     "Search in:",
-    paper_options
+    ["All Papers"] + paper_names
 )
 
-question = st.text_input(
-    "Ask a question"
+
+
+# =====================================================
+# Paper Summary
+# =====================================================
+
+st.divider()
+
+
+st.subheader(
+    "Research Paper Summary"
 )
+
+
+if st.button(
+    "Generate Summary"
+):
+
+    with st.spinner(
+        "Generating paper summary..."
+    ):
+
+        summary_result = pipeline.summarize(
+            selected_paper
+        )
+
+
+    st.markdown(
+        summary_result["summary"]
+    )
+
+
+    st.subheader(
+        "Summary Sources"
+    )
+
+
+    for source in summary_result["sources"]:
+
+        st.caption(
+            f"{source['paper']} | "
+            f"Page {source['page']}"
+        )
+
+
+
+# =====================================================
+# Question Answering
+# =====================================================
+
+st.divider()
+
+
+st.subheader(
+    "Ask Research Question"
+)
+
+
+
+question = st.text_input(
+    "Question"
+)
+
+
 
 if question:
 
-    response = retriever.retrieve(
-        question,
-        selected_paper
-    )
+    with st.spinner(
+        "Generating answer..."
+    ):
 
-    if not response["status"]:
-
-        st.error(
-            response["message"]
+        result = pipeline.ask(
+            question,
+            selected_paper
         )
 
-    else:
 
-        # ---------- Exact ----------
+    st.divider()
 
-        if response["mode"] == "exact":
 
-            st.subheader(
-                "Exact Match"
-            )
+    st.subheader(
+        "Answer"
+    )
 
-            st.write(
-                response["documents"][0]
-            )
 
-            metadata = response[
-                "metadatas"
-            ][0]
+    st.markdown(
+        result["answer"]
+    )
 
-            st.caption(
+
+
+    st.subheader(
+        "Sources"
+    )
+
+
+    for source in result["sources"]:
+
+        st.caption(
+            f"{source['paper']} | "
+            f"Page {source['page']}"
+        )
+
+
+
+    with st.expander(
+        "Retrieved Context"
+    ):
+
+
+        for index, document in enumerate(
+            result["documents"]
+        ):
+
+
+            metadata = result["metadatas"][index]
+
+
+            st.markdown(
+                f"**Context {index+1}**  \n"
                 f"{metadata['source']} | "
                 f"Page {metadata['page']}"
             )
 
-        # ---------- Semantic ----------
 
-        else:
-
-            st.subheader(
-                "Relevant Sections"
+            st.write(
+                document
             )
-
-            for index, document in enumerate(
-                response["documents"]
-            ):
-
-                metadata = response[
-                    "metadatas"
-                ][index]
-
-                with st.expander(
-
-                    f"Result {index+1} | "
-
-                    f"{metadata['source']} | "
-
-                    f"Page {metadata['page']}"
-
-                ):
-
-                    st.write(
-                        document
-                    )

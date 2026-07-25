@@ -6,11 +6,13 @@ from rag.vectorstore import (
 )
 
 
+
 class RetrieverAgent:
     """
     Agent responsible for retrieving
     relevant information from papers.
     """
+
 
 
     def __init__(
@@ -24,6 +26,89 @@ class RetrieverAgent:
 
 
 
+    def _remove_duplicates(
+        self,
+        documents,
+        metadatas,
+        max_results=5
+    ):
+        """
+        Remove similar chunks and keep
+        page diversity.
+        """
+
+
+        final_documents = []
+
+        final_metadatas = []
+
+        used_pages = set()
+
+        used_text = set()
+
+
+
+        for document, metadata in zip(
+            documents,
+            metadatas
+        ):
+
+            page = metadata.get(
+                "page",
+                None
+            )
+
+
+            # حذف متن‌های کاملاً تکراری
+            text_key = document[:200]
+
+
+            if text_key in used_text:
+                continue
+
+
+
+            # جلوگیری از چند chunk پشت سر هم
+            # از یک صفحه
+            if page in used_pages:
+                continue
+
+
+
+            final_documents.append(
+                document
+            )
+
+
+            final_metadatas.append(
+                metadata
+            )
+
+
+            used_text.add(
+                text_key
+            )
+
+
+            used_pages.add(
+                page
+            )
+
+
+
+            if len(final_documents) >= max_results:
+                break
+
+
+
+        return (
+            final_documents,
+            final_metadatas
+        )
+
+
+
+
     def retrieve(
         self,
         question,
@@ -31,23 +116,22 @@ class RetrieverAgent:
     ):
         """
         Retrieve relevant documents.
-
-        Returns a unified structure
-        for Analyzer and LLM.
         """
 
 
-        # Detect question number
+
         question_number = extract_question_number(
             question
         )
 
 
-        # ==================================
-        # Exact Question Retrieval
-        # ==================================
+
+        # ===============================
+        # Exact Retrieval
+        # ===============================
 
         if question_number is not None:
+
 
             exact_result = exact_search_question(
                 self.collection,
@@ -57,6 +141,7 @@ class RetrieverAgent:
 
 
             if exact_result:
+
 
                 return {
 
@@ -80,27 +165,32 @@ class RetrieverAgent:
 
 
 
-        # ==================================
+
+        # ===============================
         # Semantic Retrieval
-        # ==================================
+        # ===============================
+
 
         query_embedding = self.model.encode(
             question
         )
 
 
+
         results = search_collection(
             self.collection,
             query_embedding,
-            n_results=5,
+            n_results=12,
             paper_name=selected_paper
         )
+
 
 
         documents = results.get(
             "documents",
             [[]]
         )[0]
+
 
 
         metadatas = results.get(
@@ -110,7 +200,9 @@ class RetrieverAgent:
 
 
 
+
         if not documents:
+
 
             return {
 
@@ -130,6 +222,15 @@ class RetrieverAgent:
                     "No relevant information found."
 
             }
+
+
+
+
+        documents, metadatas = self._remove_duplicates(
+            documents,
+            metadatas,
+            max_results=5
+        )
 
 
 

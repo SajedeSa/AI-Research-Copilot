@@ -22,67 +22,79 @@ class AnalyzerAgent:
         """
 
 
+
         context = ""
 
 
-        for document, metadata in zip(
-            retrieved_documents,
-            retrieved_metadata
+        for index, document in enumerate(
+            retrieved_documents
         ):
-
-            source = metadata.get(
-                "source",
-                "Unknown"
-            )
-
-            page = metadata.get(
-                "page",
-                "Unknown"
-            )
-
 
             context += f"""
 
-[Source: {source}
-Page: {page}]
+[Context {index + 1}]
 
 {document}
 
 -------------------------
+
 """
 
 
+
         prompt = f"""
-You are an expert AI Research Assistant.
+You are an academic AI research assistant.
 
 Your task is to answer questions about
-scientific papers.
+scientific papers using ONLY the provided context.
 
-IMPORTANT RULES:
+STRICT RULES:
 
-1. Use ONLY the provided context.
+1. Use only information explicitly available
+in the context.
 
-2. Do NOT use your own knowledge.
+2. Do not use your own knowledge.
 
-3. Do NOT invent information.
+3. Do not expand abbreviations unless the
+meaning exists in the context.
 
-4. If the answer is not available in the context,
-say:
+4. Preserve the exact terminology used in
+the paper.
+
+5.Important terminology:
+
+- PRM means Process Reward Model.
+- AgentPRM refers to the Agent Process Reward Model framework.
+- Do not say that AgentPRM stands for Process Reward Model.
+
+6. Do not invent architectures, algorithms,
+models, or results.
+
+7. If information is missing, answer:
 
 "I could not find this information in the uploaded papers."
 
-5. Write the answer in an academic style.
 
-6. Structure your answer when possible:
+Your answer MUST follow this exact format:
 
-- Definition / Main idea
-- Method or Architecture
-- Important Details
-- Conclusion
+Definition:
+(one or two sentences)
 
-7. At the end provide sources:
-- Paper name
-- Page numbers
+Method:
+(explain the main components)
+
+Key Details:
+(list important technical points)
+
+Conclusion:
+(short summary)
+
+
+Do not include:
+- page numbers
+- citations
+- source names
+- references
 
 
 =========================
