@@ -17,6 +17,11 @@ from models.llm import LocalLLM
 from agents.pipeline import ResearchPipeline
 
 
+
+# =====================================================
+# Page Config
+# =====================================================
+
 st.set_page_config(
     page_title="AI Research Copilot",
     page_icon="🔬",
@@ -24,7 +29,75 @@ st.set_page_config(
 )
 
 
-st.title("🔬 AI Research Copilot")
+
+# =====================================================
+# Custom Style
+# =====================================================
+
+st.markdown(
+    """
+    <style>
+
+    .answer-box {
+
+        background-color: #f8f9fa;
+
+        padding: 20px;
+
+        border-radius: 12px;
+
+        border: 1px solid #ddd;
+
+        font-size: 16px;
+
+        line-height: 1.7;
+
+    }
+
+
+    .source-box {
+
+        display: inline-block;
+
+        background-color: #eef2ff;
+
+        padding: 6px 12px;
+
+        border-radius: 20px;
+
+        margin: 4px;
+
+        font-size: 13px;
+
+    }
+
+
+    .context-box {
+
+        background-color: #fafafa;
+
+        padding: 15px;
+
+        border-radius: 10px;
+
+        border: 1px solid #e5e5e5;
+
+        line-height: 1.6;
+
+    }
+
+
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+
+
+st.title(
+    "🔬 AI Research Copilot"
+)
+
 
 
 # =====================================================
@@ -59,6 +132,7 @@ collection = get_collection()
 llm = get_llm()
 
 
+
 pipeline = ResearchPipeline(
     collection,
     model,
@@ -71,14 +145,21 @@ pipeline = ResearchPipeline(
 # Upload Papers
 # =====================================================
 
+st.subheader(
+    "📄 Upload Research Papers"
+)
+
+
 uploaded_files = st.file_uploader(
-    "Upload research papers",
+    "Select PDF files",
     type=["pdf"],
     accept_multiple_files=True
 )
 
 
+
 if uploaded_files:
+
 
     existing_papers = st.session_state.get(
         "processed_papers",
@@ -88,11 +169,14 @@ if uploaded_files:
 
     for uploaded_file in uploaded_files:
 
+
         paper_name = uploaded_file.name
 
 
         if paper_name in existing_papers:
+
             continue
+
 
 
         with tempfile.NamedTemporaryFile(
@@ -100,9 +184,11 @@ if uploaded_files:
             suffix=".pdf"
         ) as temp_file:
 
+
             temp_file.write(
                 uploaded_file.getbuffer()
             )
+
 
             pdf_path = temp_file.name
 
@@ -111,6 +197,7 @@ if uploaded_files:
         with st.spinner(
             f"Processing {paper_name}..."
         ):
+
 
             pages = load_pdf(
                 pdf_path
@@ -153,8 +240,9 @@ if uploaded_files:
         ] = existing_papers
 
 
+
         st.success(
-            f"{paper_name} added successfully."
+            f"{paper_name} added."
         )
 
 
@@ -163,17 +251,19 @@ if uploaded_files:
 # Knowledge Base
 # =====================================================
 
+
 st.divider()
 
 
 st.subheader(
-    "Knowledge Base"
+    "📚 Knowledge Base"
 )
 
 
 st.info(
     f"Stored chunks: {collection.count()}"
 )
+
 
 
 stored_data = collection.get(
@@ -194,52 +284,71 @@ paper_names = sorted(
 
 
 selected_paper = st.selectbox(
-    "Search in:",
+    "Search scope",
     ["All Papers"] + paper_names
 )
 
 
 
 # =====================================================
-# Paper Summary
+# Summary
 # =====================================================
+
 
 st.divider()
 
 
 st.subheader(
-    "Research Paper Summary"
+    "📝 Research Paper Summary"
 )
+
 
 
 if st.button(
     "Generate Summary"
 ):
 
+
     with st.spinner(
-        "Generating paper summary..."
+        "Generating summary..."
     ):
+
 
         summary_result = pipeline.summarize(
             selected_paper
         )
 
 
+
     st.markdown(
-        summary_result["summary"]
+        f"""
+        <div class="answer-box">
+
+        {summary_result["summary"]}
+
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
 
+
     st.subheader(
-        "Summary Sources"
+        "Sources"
     )
 
 
     for source in summary_result["sources"]:
 
-        st.caption(
-            f"{source['paper']} | "
-            f"Page {source['page']}"
+
+        st.markdown(
+            f"""
+            <span class="source-box">
+            {source['paper']} |
+            Page {source['page']}
+            </span>
+            """,
+            unsafe_allow_html=True
         )
 
 
@@ -248,11 +357,12 @@ if st.button(
 # Question Answering
 # =====================================================
 
+
 st.divider()
 
 
 st.subheader(
-    "Ask Research Question"
+    "💡 Ask Research Question"
 )
 
 
@@ -275,16 +385,25 @@ if question:
         )
 
 
-    st.divider()
-
-
     st.subheader(
         "Answer"
     )
 
 
-    st.markdown(
-        result["answer"]
+    # Clean model output
+    answer = result["answer"]
+
+    answer = answer.replace(
+        "<div>",
+        ""
+    ).replace(
+        "</div>",
+        ""
+    )
+
+
+    st.container().markdown(
+        answer
     )
 
 
@@ -317,12 +436,12 @@ if question:
 
 
             st.markdown(
-                f"**Context {index+1}**  \n"
-                f"{metadata['source']} | "
-                f"Page {metadata['page']}"
-            )
+                f"""
+**Context {index+1}**
 
+{metadata['source']} | Page {metadata['page']}
 
-            st.write(
-                document
+---
+{document}
+"""
             )

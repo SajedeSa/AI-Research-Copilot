@@ -30,7 +30,7 @@ class RetrieverAgent:
         self,
         documents,
         metadatas,
-        max_results=5
+        max_results=3
     ):
         """
         Remove similar chunks and keep
@@ -59,7 +59,6 @@ class RetrieverAgent:
             )
 
 
-            # حذف متن‌های کاملاً تکراری
             text_key = document[:200]
 
 
@@ -68,8 +67,6 @@ class RetrieverAgent:
 
 
 
-            # جلوگیری از چند chunk پشت سر هم
-            # از یک صفحه
             if page in used_pages:
                 continue
 
@@ -180,7 +177,7 @@ class RetrieverAgent:
         results = search_collection(
             self.collection,
             query_embedding,
-            n_results=12,
+            n_results=8,
             paper_name=selected_paper
         )
 
@@ -229,7 +226,7 @@ class RetrieverAgent:
         documents, metadatas = self._remove_duplicates(
             documents,
             metadatas,
-            max_results=5
+            max_results=3
         )
 
 
