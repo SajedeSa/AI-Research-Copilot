@@ -1,7 +1,7 @@
 class AnalyzerAgent:
     """
     Agent responsible for preparing
-    high-quality prompts for LLM.
+    controlled academic prompts.
     """
 
 
@@ -17,8 +17,8 @@ class AnalyzerAgent:
         retrieved_metadata
     ):
         """
-        Build strict academic prompt
-        using retrieved paper sections.
+        Build strict extraction prompt
+        for academic paper QA.
         """
 
 
@@ -30,107 +30,81 @@ class AnalyzerAgent:
         ):
 
             context += f"""
-[Context {index + 1}]
+Context {index + 1}:
 
 {document}
 
--------------------------
-
+---
 """
 
 
 
         prompt = f"""
-You are an academic AI assistant.
+You are an academic paper QA system.
 
-Your task is to answer the question using ONLY
-the retrieved context.
+Answer the question ONLY from the context.
 
-The answer must contain ONLY information that is
-explicitly stated in the context.
-
-STRICT FACTUAL RULES:
-
-1. Do not use external knowledge.
-
-2. Do not infer reasons, motivations,
-advantages, or purposes.
-
-3. Do not add explanations that are not directly
-written in the context.
-
-4. Do not combine facts to create new conclusions.
-
-5. Do not introduce examples or applications.
-
-6. Preserve the exact terminology from the paper.
-
-7. If a technical detail is not explicitly available,
-do not mention it.
-
-Terminology:
-
-- PRM means Process Reward Model.
-
-- AgentPRM is the name of a framework.
-It is NOT the expansion of PRM.
-
-Never write:
-
-"AgentPRM stands for Process Reward Model"
+You must extract information.
+Do not explain from your own knowledge.
 
 
-If the answer cannot be found clearly in the
-context, write exactly:
+RULES:
 
-"I could not find this information in the uploaded papers."
+1. Every statement must be directly supported
+by the context.
+
+2. Do not add missing details.
+
+3. Do not infer conclusions.
+
+4. Do not add examples.
+
+5. Keep technical names unchanged.
 
 
-OUTPUT FORMAT:
+IMPORTANT:
+
+PRM = Process Reward Model.
+
+AgentPRM is a framework name.
+
+AgentPRM does NOT mean:
+"Process Reward Model"
+
+
+If the answer is not available, write:
+
+I could not find this information in the uploaded papers.
+
+
+Use EXACTLY this format:
+
 
 Definition:
-Only define the framework or concept using
-information explicitly stated in the context.
+[Definition from context]
+
 
 Method:
-Describe only the training procedure or steps
-mentioned in the context.
+[Steps or procedure from context]
+
 
 Key Details:
-List only technical details directly mentioned.
+[Technical facts from context]
+
 
 Conclusion:
-Write one short sentence summarizing only
-the information above.
+[One sentence summary]
 
 
-DO NOT WRITE:
-
-- Entity
-- Methodology
-- According to the paper
-- The authors show
-- Sources
-- Citations
-- Page numbers
-- Additional explanations
-
-
-=========================
-
-Retrieved Context:
+Context:
 
 {context}
 
-
-=========================
 
 Question:
 
 {question}
 
-
-=========================
 
 Answer:
 """
