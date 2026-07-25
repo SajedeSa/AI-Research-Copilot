@@ -7,6 +7,11 @@ from rag.vectorstore import (
 
 
 class RetrieverAgent:
+    """
+    Agent responsible for retrieving
+    relevant information from papers.
+    """
+
 
     def __init__(
         self,
@@ -18,86 +23,125 @@ class RetrieverAgent:
         self.model = embedding_model
 
 
+
     def retrieve(
         self,
         question,
         selected_paper="All Papers"
     ):
+        """
+        Retrieve relevant documents.
 
+        Returns a unified structure
+        for Analyzer and LLM.
+        """
+
+
+        # Detect question number
         question_number = extract_question_number(
             question
         )
 
-        # -----------------------------
-        # Exact Search
-        # -----------------------------
+
+        # ==================================
+        # Exact Question Retrieval
+        # ==================================
 
         if question_number is not None:
 
-            result = exact_search_question(
+            exact_result = exact_search_question(
                 self.collection,
                 question_number,
                 selected_paper
             )
 
-            if result is not None:
+
+            if exact_result:
 
                 return {
 
-                    "status": True,
+                    "status": "success",
 
                     "mode": "exact",
 
+                    "question": question,
+
+                    "paper": selected_paper,
+
                     "documents": [
-                        result["document"]
+                        exact_result["document"]
                     ],
 
                     "metadatas": [
-                        result["metadata"]
+                        exact_result["metadata"]
                     ]
 
                 }
 
-        # -----------------------------
-        # Semantic Search
-        # -----------------------------
 
-        embedding = self.model.encode(
+
+        # ==================================
+        # Semantic Retrieval
+        # ==================================
+
+        query_embedding = self.model.encode(
             question
         )
 
+
         results = search_collection(
             self.collection,
-            embedding,
+            query_embedding,
             n_results=5,
             paper_name=selected_paper
         )
+
 
         documents = results.get(
             "documents",
             [[]]
         )[0]
 
+
         metadatas = results.get(
             "metadatas",
             [[]]
         )[0]
 
-        if len(documents) == 0:
+
+
+        if not documents:
 
             return {
 
-                "status": False,
+                "status": "failed",
 
-                "message": "No relevant information found."
+                "mode": "none",
+
+                "question": question,
+
+                "paper": selected_paper,
+
+                "documents": [],
+
+                "metadatas": [],
+
+                "message":
+                    "No relevant information found."
 
             }
 
+
+
         return {
 
-            "status": True,
+            "status": "success",
 
             "mode": "semantic",
+
+            "question": question,
+
+            "paper": selected_paper,
 
             "documents": documents,
 
