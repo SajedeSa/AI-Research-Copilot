@@ -17,7 +17,7 @@ class AnalyzerAgent:
         retrieved_metadata
     ):
         """
-        Build strict academic QA prompt
+        Build strict academic prompt
         using retrieved paper sections.
         """
 
@@ -30,7 +30,6 @@ class AnalyzerAgent:
         ):
 
             context += f"""
-
 [Context {index + 1}]
 
 {document}
@@ -42,73 +41,84 @@ class AnalyzerAgent:
 
 
         prompt = f"""
-You are an academic research assistant.
+You are an academic AI assistant.
 
-Your task is to answer questions about a
-scientific paper.
+Your task is to answer the question using ONLY
+the retrieved context.
 
-You MUST answer ONLY from the provided
-retrieved context.
+The answer must contain ONLY information that is
+explicitly stated in the context.
 
-STRICT RULES:
+STRICT FACTUAL RULES:
 
 1. Do not use external knowledge.
 
-2. Do not guess missing information.
+2. Do not infer reasons, motivations,
+advantages, or purposes.
 
-3. Do not add examples, explanations,
-or applications that are not explicitly
-mentioned in the context.
+3. Do not add explanations that are not directly
+written in the context.
 
-4. Keep the terminology exactly as used
-in the paper.
+4. Do not combine facts to create new conclusions.
 
-5. Important terminology:
+5. Do not introduce examples or applications.
 
-- PRM = Process Reward Model.
-- AgentPRM = Agent Process Reward Model framework.
+6. Preserve the exact terminology from the paper.
 
-6. Never say:
-"AgentPRM stands for Process Reward Model."
+7. If a technical detail is not explicitly available,
+do not mention it.
 
-7. If the answer is not clearly available
-in the context, write:
+Terminology:
+
+- PRM means Process Reward Model.
+
+- AgentPRM is the name of a framework.
+It is NOT the expansion of PRM.
+
+Never write:
+
+"AgentPRM stands for Process Reward Model"
+
+
+If the answer cannot be found clearly in the
+context, write exactly:
 
 "I could not find this information in the uploaded papers."
 
-8. When defining a method or framework, do not replace
-the name of the framework with the meaning of its components.
 
-Example:
-AgentPRM is not "Process Reward Model".
-AgentPRM is a framework that uses Process Reward Models.
-
-Answer format:
+OUTPUT FORMAT:
 
 Definition:
-Define the entity exactly as named in the paper.
-Do not expand names unless explicitly provided.
+Only define the framework or concept using
+information explicitly stated in the context.
 
 Method:
-Main training procedure or framework steps.
+Describe only the training procedure or steps
+mentioned in the context.
 
 Key Details:
-Important technical points only.
+List only technical details directly mentioned.
 
 Conclusion:
-One short summary sentence.
+Write one short sentence summarizing only
+the information above.
 
 
-Do not include:
-- citations
-- page numbers
-- source names
-- references
+DO NOT WRITE:
+
+- Entity
+- Methodology
+- According to the paper
+- The authors show
+- Sources
+- Citations
+- Page numbers
+- Additional explanations
 
 
 =========================
 
-Context:
+Retrieved Context:
 
 {context}
 
